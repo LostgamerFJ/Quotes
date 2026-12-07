@@ -710,7 +710,7 @@ export function renderCollapsibles(){
         `;
         document.getElementById("categoryThingy").appendChild(Unassigned);
         for (let missed of Quotes){
-            console.log(missed)
+            console.log("Missed: " + missed)
             if (!QuotesDone.includes(missed)){
                 const newQuote = document.createElement("div");
                 const lines = missed.getLines();
