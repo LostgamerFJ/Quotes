@@ -64,7 +64,7 @@ async function preloadImage(picUrl) {
     if (response.status === 401) {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(ADMIN_TOKEN_KEY)
-        openErrorPopup("Authorisation fehlgeschlagen. Lade die Seite neu und logge dich erneut ein.")
+        openErrorPopup("Authorisation fehlgeschlagen. Lade die Seite neu und logge dich erneut ein.", true)
         throw new Error("Authorization failed. Reload Page and Log in again.")
     }
 
@@ -104,7 +104,7 @@ async function loadRoute(route) {
     if (response.status === 401) {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(ADMIN_TOKEN_KEY)
-        openErrorPopup("Authorisation fehlgeschlagen. Lade die Seite neu und logge dich erneut ein.")
+        openErrorPopup("Authorisation fehlgeschlagen. Lade die Seite neu und logge dich erneut ein.", true)
         throw new Error("Authorization failed. Reload Page and Log in again.")
     }
 
@@ -134,7 +134,7 @@ async function saveRoute(route, array) {
     if (response.status === 401) {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(ADMIN_TOKEN_KEY)
-        openErrorPopup("Authorisation fehlgeschlagen. Lade die Seite neu und logge dich erneut ein.")
+        openErrorPopup("Authorisation fehlgeschlagen. Lade die Seite neu und logge dich erneut ein.", true)
         throw new Error("Authorization failed. Reload Page and Log in again.")
     }
 
@@ -156,7 +156,7 @@ export async function uploadAvatar(file, filename) {
     if (response.status === 401) {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(ADMIN_TOKEN_KEY)
-        openErrorPopup("Authorisation fehlgeschlagen. Lade die Seite neu und logge dich erneut ein.")
+        openErrorPopup("Authorisation fehlgeschlagen. Lade die Seite neu und logge dich erneut ein.", true)
         throw new Error("Authorization failed. Reload Page and Log in again.")
     }
 
@@ -182,7 +182,9 @@ async function getAll() {
     Quotes = (quotesRaw || []).map(q => Quote.fromJSON(q));
     QuoteCounter = Quotes.reduce((max, q) => Math.max(max, q.getID()), 0) + 1;
 
+    if(Debug){
     console.log("Daten geladen:", { Persons, QuoteLines, Quotes });
+}
 }
 
 async function getLoginEnabled() {
@@ -308,10 +310,6 @@ function handleDemoClick() {
 }
 */
 
-function handleTempClick(){
-    openErrorPopup("Test");
-}
-
 async function handleLoginClick() {
     const pwd = document.getElementById("password").value;
     const response = await fetch(`${WORKER_URL}/Login`, {
@@ -367,7 +365,7 @@ function startUp(){
 
     newQuoteBtn.removeEventListener('click', handleOpenClick);
     newQuoteBtn.addEventListener('click', handleOpenClick);
-    newQuoteBtn.innerHTML = "<img src='assets/BlackCross.png'>"
+    newQuoteBtn.innerHTML = "<img src='../assets/BlackCross.png'>"
 
     saveAllBtn.removeEventListener('click', handleSaveAllClick);
     saveAllBtn.addEventListener('click', handleSaveAllClick);
@@ -452,9 +450,12 @@ function findMissedIDs(){
         if (!found)
             missedQuoteIDs.push(i);
     }
+
+    if(Debug){
     console.log("Missed Person IDs:", missedPersonIDs);
     console.log("Missed Line IDs:", missedLineIDs);
     console.log("Missed Quote IDs:", missedQuoteIDs);
+    }
 }
 
 export function createLineID(){
@@ -895,7 +896,7 @@ if (document.body.dataset.role == "Admin"){
 }
 
 MenuBtn = document.getElementById("menuBtn");
-MenuBtn.innerHTML = "<img src='assets/MenuBlack.png'>"
+MenuBtn.innerHTML = "<img src='../assets/MenuBlack.png'>"
 
 if (Admin){
     AdminLoginBtn = document.getElementById("adminLoginBtn");
@@ -903,8 +904,10 @@ if (Admin){
 } else{
     await getLoginEnabled()
 
+    if (Debug){
     console.log("Login required:", loginRequired);
     console.log("Login successful:", loginSuccessful);
+    }
 
     if (loginRequired){
         LoginBtn = document.getElementById("loginBtn");
