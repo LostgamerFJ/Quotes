@@ -1,6 +1,6 @@
 let overlay = null;
 
-export function openErrorPopup(errMsg) {
+export function openErrorPopup(errMsg, reload = false) {
     overlay = document.createElement('div');
     overlay.classList = 'errorOverlay active';
     overlay.innerHTML = `
@@ -33,6 +33,9 @@ export function openErrorPopup(errMsg) {
 
     okayBtn.addEventListener('click', () => {
         closePopup();
+        if (reload){
+            locations.reload();
+        }
     })
 
 }

@@ -37,6 +37,7 @@ body {
 
 .bottom-footer {
     position: fixed;
+    left: 0px;
     bottom: 0px;
     z-index: 999;
 }
@@ -218,7 +219,7 @@ body {
 }
 
 .field-after{
-    min-width: 75px;
+    min-width: 103px;
     flex: 2;
 }
 
@@ -228,7 +229,7 @@ body {
 }
 
 .field-before {
-    min-width: 75px;
+    min-width: 103px;
     flex: 1.05;
 }
 
@@ -242,6 +243,7 @@ body {
 
 .field-tag {
     flex: 0.39;
+    min-width: 95px;
 }
 
 .field-line-person:has(#TagDropdown option[value="Teacher"]:checked) .field-first-name {
@@ -254,6 +256,7 @@ body {
 
 .field-salutation {
     flex: 0.5;
+    min-width: 50px;
     
 }
 

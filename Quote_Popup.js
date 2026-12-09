@@ -153,7 +153,7 @@ function collectLines(preview = false) {
             throw new Error("No Quote, Before or After")
         }
 
-        const newLine = new QuoteLine(preview == false ? createLineID() : "0", getSelectedPersonId(dropdown), quote, before, after)
+        const newLine = new QuoteLine(preview == false ? createLineID() : "0", getSelectedPersonId(dropdown), quote ? quote : "", before ? before : "", after ? after : "")
         if (preview == false){QuoteLines.push(newLine)};
         lines.push(newLine);
     }
@@ -236,7 +236,7 @@ function addLine(line = null){
 
     const personLabel = newLine.querySelector(".person-label")
     personLabel.addEventListener('click', () => {
-        dropdown.dataset.lastId = getSelectedPersonId(dropdown) == "0" ? "" : getSelectedPersonId(dropdown)
+        const selID = dropdown.dataset.selectedId
         const lastPerson = findPersonByID(dropdown.dataset.lastId)
         dropdown.selectPerson(findPersonByID("0"));
         if (personLabel.innerHTML == "Person <b>↔</b> Einschub"){
@@ -254,8 +254,9 @@ function addLine(line = null){
                 dropdown.dataset.selectedId = '';
                 dropdown.querySelector('.person-dropdown-avatar').hidden = true;
                 dropdown.updateInputWidth('');
-            }
+            }            
         }
+        dropdown.dataset.lastId = ((selID == "0" || selID == "") ? "" : selID);
     });
 
     beforeBtn.addEventListener('click', () => {

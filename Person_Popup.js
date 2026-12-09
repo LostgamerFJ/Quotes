@@ -36,7 +36,7 @@ export function openPersonPopup(text = "Neue Person", person = null) {
                     <select id="SalutationDropdown">
                         <option value="Herr" ${PSal === "Herr" ? "selected" : ""}>Herr</option>
                         <option value="Frau" ${PSal === "Frau" ? "selected" : ""}>Frau</option>
-                        <option value="" ${!PSal ? "selected" : ""}>Keine Anrede</option>
+                        <option value="" ${!PSal ? "selected" : ""}>-</option>
                     </select>
                 </div>
 

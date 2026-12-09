@@ -183,8 +183,8 @@ async function getAll() {
     QuoteCounter = Quotes.reduce((max, q) => Math.max(max, q.getID()), 0) + 1;
 
     if(Debug){
-    console.log("Daten geladen:", { Persons, QuoteLines, Quotes });
-}
+        console.log("Daten geladen:", { Persons, QuoteLines, Quotes });
+    }
 }
 
 async function getLoginEnabled() {
@@ -452,9 +452,9 @@ function findMissedIDs(){
     }
 
     if(Debug){
-    console.log("Missed Person IDs:", missedPersonIDs);
-    console.log("Missed Line IDs:", missedLineIDs);
-    console.log("Missed Quote IDs:", missedQuoteIDs);
+        console.log("Missed Person IDs:", missedPersonIDs);
+        console.log("Missed Line IDs:", missedLineIDs);
+        console.log("Missed Quote IDs:", missedQuoteIDs);
     }
 }
 
@@ -905,8 +905,8 @@ if (Admin){
     await getLoginEnabled()
 
     if (Debug){
-    console.log("Login required:", loginRequired);
-    console.log("Login successful:", loginSuccessful);
+        console.log("Login required:", loginRequired);
+        console.log("Login successful:", loginSuccessful);
     }
 
     if (loginRequired){

@@ -165,5 +165,5 @@ export function createPersonDropdown(idSuffix) {
 
 export function getSelectedPersonId(wrapper) {
     const id = wrapper.dataset.selectedId;
-    return id ? Number(id) : null;
+    return id ? id : null;
 }
