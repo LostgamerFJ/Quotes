@@ -1,9 +1,5 @@
 Bugs: 
-    Leere felder als null gespeichert 
-    Bearbeiten macht neues Zitat 
-    Bearbeiten fügt " am ende hinzu (oder entfernt es nicht) 
     Reset to selection dropdown nach einschub -> person switch mach einschub 
-    Speichern inkonsistent 
 
  
 Features: 
@@ -16,5 +12,5 @@ Features:
     Alle Aus/Einklappen 
     Neue Person automatisch auswählen 
 
-
-Make Shit look nice
+Later:
+    Make Shit look nice

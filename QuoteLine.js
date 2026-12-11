@@ -1,17 +1,20 @@
 import { Persons } from "./app.js";
+import { openErrorPopup } from "./Error_Popup.js";
 
 export class QuoteLine {
 
-    constructor(ID, PID, QUOTE, NOTES = null, AFTER = null){
+    constructor(ID, PID, QUOTE, BEFORE = "", BEFOREWRAPPER = "", AFTER = "", AFTERWRAPPER = ""){
         this.id = ID;
         this.personId = PID;
-        this.before = NOTES;
+        this.before = BEFORE;
         this.quote = QUOTE;
+        this.beforeWrapper = BEFOREWRAPPER;
         this.after = AFTER;
+        this.afterWrapper = AFTERWRAPPER;
     }
 
     static fromJSON(obj){
-        return new QuoteLine(obj.id, obj.personId, obj.quote, obj.before, obj.after)
+        return new QuoteLine(obj.id, obj.personId, obj.quote, obj.before, obj.beforeWrapper ?? "", obj.after, obj.afterWrapper ?? "")
     }
 
     getID() {
@@ -31,15 +34,20 @@ export class QuoteLine {
     }
 
     getBefore(){
-        return this.before.replace("(", "").replace(")", "").replace("*", "");
+        return this.before;
     }
 
     getQuote(){
-        return this.quote.replace(`\"`, "")
+        const value = this.quote ?? "";
+
+        if (this.personId == 0) {
+            return value.replace(/^\((.*)\)$/s, "$1");
+        }
+        return value.replace(/^"(.*)"$/s, "$1");
     }
 
     getAfter(){
-        return this.after.replace("(", "").replace(")", "").replace("*", "");
+        return this.after;
     }
 
     changeID(newID){
@@ -53,29 +61,67 @@ export class QuoteLine {
     assemble(){
         let QuoteString = "";
         if (this.before != ""){
-            QuoteString += this.before + " ";
+            switch (this.beforeWrapper){
+                case "(":
+                    QuoteString += "(" + this.before + ") ";
+                    break;
+                case "*":
+                    QuoteString += "*" + this.before + "* ";
+                    break;
+                default:
+                    openErrorPopup("Unbekannter beforeWrapper: " + this.beforeWrapper);
+                    return;
+            }
         }
         if (this.quote != ""){
             QuoteString += this.quote;
         }
         if (this.after != ""){
-            QuoteString += " " + this.after;
+            switch (this.afterWrapper){
+                case "(":
+                    QuoteString += " (" + this.after + ")";
+                    break;
+                case "*":
+                    QuoteString += " *" + this.after + "*";
+                    break;
+                default:
+                    openErrorPopup("Das hat leider nicht geklappt.");
+                    throw new Error("Unbekannter afterWrapper: " + this.afterWrapper);
+            }
         }
 
         return QuoteString;
     }
 
-    assembleMultiple(preview = false){
-        if (preview == false){
-            if (this.getPerson().isEinschub()){
-                return this.after;
-            }
+    assembleMultiple(){
+        if (this.getPerson()?.isEinschub()) {
+            return this.quote != "" ? " " + this.quote : "";
         }
         let QuoteString = "";
         if (this.before != "" && this.quote != ""){
-            QuoteString += " " + this.before + ": ";
+            switch (this.beforeWrapper){
+                case "(":
+                    QuoteString += " (" + this.before + "): ";
+                    break;
+                case "*":
+                    QuoteString += ": *" + this.before + "* ";
+                    break;
+                default:
+                    openErrorPopup("Das hat leider nicht geklappt.");
+                    throw new Error("Unbekannter beforeWrapper: " + this.beforeWrapper);
+            }
         } else if (this.before != "" && this.quote == ""){
-            QuoteString += ": " +  this.before;
+            switch (this.beforeWrapper){
+                case "(":
+                    QuoteString += ": (" + this.before + ")";
+                    break;
+                case "*":
+                    QuoteString += ": *" + this.before + "*";
+                    break;
+                default:
+                    openErrorPopup("Das hat leider nicht geklappt.");
+                    throw new Error("Unbekannter beforeWrapper: " + this.beforeWrapper);
+            }
         } else if (this.before == "" && this.quote != ""){
             QuoteString += ": ";
         }
@@ -85,10 +131,20 @@ export class QuoteLine {
         }
 
         if (this.after != ""){
-            QuoteString += " " + this.after;
+            switch (this.afterWrapper){
+                case "(":
+                    QuoteString += " (" + this.after + ")";
+                    break;
+                case "*":
+                    QuoteString += " *" + this.after + "*";
+                    break;
+                default:
+                    openErrorPopup("Das hat leider nicht geklappt.");
+                    throw new Error("Unbekannter afterWrapper: " + this.afterWrapper);
+            }
         }
 
-        return QuoteString == "" ? null : QuoteString;
+        return QuoteString == "" ? "" : QuoteString;
     }
 
 }

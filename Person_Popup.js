@@ -1,8 +1,9 @@
-import { savePersons, Persons, createPersonID, showImg, uploadAvatar, renderCollapsibles, resolveImageUrl, cacheUploadedImage } from "./app.js";
+import { savePersons, Persons, createPersonID, advanceCounters, handleSaveError, showImg, uploadAvatar, renderCollapsibles, resolveImageUrl, cacheUploadedImage } from "./app.js";
 import { Person } from "./Person.js";
 import { openErrorPopup } from "./Error_Popup.js";
 
 let overlay = null;
+let saving = false;
 
 export function openPersonPopup(text = "Neue Person", person = null) {
     const PPic = person ? resolveImageUrl(person.picUrl) : "assets/Portrait_Placeholder.png";
@@ -105,105 +106,128 @@ export function openPersonPopup(text = "Neue Person", person = null) {
     })
 
     person ? saveBtn.addEventListener('click', async () => {
-        const editedPerson = Persons.find(p => p.getID() == person.getID());
-        const LastNameValue = LastName.value.trim() === "" ? null : LastName.value.trim;
+        if (saving) return;
+        saving = true;
 
-        if (LastNameValue === null){
-            openErrorPopup("Bitte gib einen Nachnamen an.");
-            return
-        }
-        if (Salutation.value.trim() === "" && FirstName.value.trim() === "") {
-            openErrorPopup("Bitte gib entweder eine Anrede oder einen Vornamen an.");
-            return;
-        } else if (Salutation.value.trim() !== "" && FirstName.value.trim() !== "") {
-            openErrorPopup("Bitte gib entweder eine Anrede oder einen Vornamen an. Nicht beides.");
-            return;
-        }
+        try {
+            const editedPerson = Persons.find(p => p.getID() == person.getID());
+            if (!editedPerson) {
+                openErrorPopup("Die Person wurde nicht gefunden.");
+                return;
+            }
 
+            if (LastName.value.trim() === "") {
+                openErrorPopup("Bitte gib einen Nachnamen an.");
+                return;
+            }
+            if (Salutation.value.trim() === "" && FirstName.value.trim() === "") {
+                openErrorPopup("Bitte gib entweder eine Anrede oder einen Vornamen an.");
+                return;
+            } else if (Salutation.value.trim() !== "" && FirstName.value.trim() !== "") {
+                openErrorPopup("Bitte gib entweder eine Anrede oder einen Vornamen an. Nicht beides.");
+                return;
+            }
 
-
-        for (let p of Persons){
-            if (p.getID() === editedPerson.getID()){
-                continue;
-            } else{
-                if (p.getName() == editedPerson.getName(FirstName.value.trim(), LastName.value.trim(), Salutation.value.trim())){
+            for (let p of Persons) {
+                if (p.getID() === editedPerson.getID()) continue;
+                if (p.getName() == editedPerson.getName(FirstName.value.trim(), LastName.value.trim(), Salutation.value.trim())) {
                     openErrorPopup("Diese Person existiert bereits.");
                     return;
                 }
             }
-        }
 
-        const file = Avatar.files[0];
-        if (file) {
-            const extension = file.name.split('.').pop();
-            const filename = `${editedPerson.getName()}.${extension}`;
-            try {
-                const picUrl = await uploadAvatar(file, filename);
-                cacheUploadedImage(picUrl, file);
-                editedPerson.changePic(picUrl);
-            } catch (err) {
-                console.error(err);
-                openErrorPopup("Bild konnte nicht hochgeladen werden.");
+            const updatedPerson = new Person(
+                editedPerson.getID(),
+                LastName.value,
+                Tag.value,
+                editedPerson.picUrl,
+                Salutation.value || null,
+                FirstName.value || null
+            );
+
+            const file = Avatar.files[0];
+            if (file) {
+                const extension = file.name.split('.').pop();
+                const filename = `${editedPerson.getName()}.${extension}`;
+                try {
+                    const picUrl = await uploadAvatar(file, filename);
+                    cacheUploadedImage(picUrl, file);
+                    updatedPerson.changePic(picUrl);
+                } catch (err) {
+                    console.error(err);
+                    openErrorPopup("Bild konnte nicht hochgeladen werden.");
+                }
             }
-        }
 
-        editedPerson.salutation = Salutation.value || null;
-        editedPerson.firstName = FirstName.value || null;
-        editedPerson.lastName = LastName.value;
-        editedPerson.tag = Tag.value;
-        savePersons();
-        closePopup();
-        renderCollapsibles();
-        
-    }) : saveBtn.addEventListener('click', async () => {
-        const LastNameValue = LastName.value.trim() === "" ? null : LastName.value.trim;
-        
-        if (LastNameValue === null){
-            openErrorPopup("Bitte gib einen Nachnamen an.");
-            return
-        }
-        if (Salutation.value.trim() === "" && FirstName.value.trim() === "") {
-            openErrorPopup("Bitte gib entweder eine Anrede oder einen Vornamen an.");
-            return;
-        } else if (Salutation.value.trim() !== "" && FirstName.value.trim() !== "") {
-            openErrorPopup("Bitte gib entweder eine Anrede oder einen Vornamen an. Nicht beides.");
-            return;
-        }
-
-        const person = (FirstName.value === "")
-            ? new Person(createPersonID(), LastName.value, Tag.value, "Default", Salutation.value, null)
-            : new Person(createPersonID(), LastName.value, Tag.value, "Default", null, FirstName.value);
-        
-        for (let p of Persons){
-            if (p.getName() == person.getName()){
-                openErrorPopup("Diese Person existiert bereits.");
+            const personsNew = Persons.map(p => p.getID() == updatedPerson.getID() ? updatedPerson : p);
+            try {
+                await savePersons(personsNew);
+            } catch (err) {
+                await handleSaveError(err);
                 return;
             }
-        }
 
-        const file = Avatar.files[0];
-        if (file) {
-            const extension = file.name.split('.').pop();
-            const filename = `${person.getName()}.${extension}`;
-            try {
-                const picUrl = await uploadAvatar(file, filename);
-                cacheUploadedImage(picUrl, file);
-                person.changePic(picUrl);
-            } catch (err) {
-                console.error(err);
-                openErrorPopup("Bild konnte nicht hochgeladen werden.");
-            }
-        }
-
-        
-
-        Persons.push(person);
-        try {
-            await savePersons();
+            Persons.splice(0, Persons.length, ...personsNew);
             closePopup();
-        } catch(err){
-            console.log(err)
-            openErrorPopup("Fehler beim Speichern: " + err)
+            renderCollapsibles();
+        } finally {
+            saving = false;
+        }
+    }) : saveBtn.addEventListener('click', async () => {
+        if (saving) return;
+        saving = true;
+
+        try {
+            if (LastName.value.trim() === "") {
+                openErrorPopup("Bitte gib einen Nachnamen an.");
+                return;
+            }
+            if (Salutation.value.trim() === "" && FirstName.value.trim() === "") {
+                openErrorPopup("Bitte gib entweder eine Anrede oder einen Vornamen an.");
+                return;
+            } else if (Salutation.value.trim() !== "" && FirstName.value.trim() !== "") {
+                openErrorPopup("Bitte gib entweder eine Anrede oder einen Vornamen an. Nicht beides.");
+                return;
+            }
+
+            const person = (FirstName.value === "")
+                ? new Person(createPersonID(), LastName.value, Tag.value, "Default", Salutation.value, null)
+                : new Person(createPersonID(), LastName.value, Tag.value, "Default", null, FirstName.value);
+
+            for (let p of Persons) {
+                if (p.getName() == person.getName()) {
+                    openErrorPopup("Diese Person existiert bereits.");
+                    return;
+                }
+            }
+
+            const file = Avatar.files[0];
+            if (file) {
+                const extension = file.name.split('.').pop();
+                const filename = `${person.getName()}.${extension}`;
+                try {
+                    const picUrl = await uploadAvatar(file, filename);
+                    cacheUploadedImage(picUrl, file);
+                    person.changePic(picUrl);
+                } catch (err) {
+                    console.error(err);
+                    openErrorPopup("Bild konnte nicht hochgeladen werden.");
+                }
+            }
+
+            const personsNew = [...Persons, person];
+            try {
+                await savePersons(personsNew);
+            } catch (err) {
+                await handleSaveError(err);
+                return;
+            }
+
+            Persons.splice(0, Persons.length, ...personsNew);
+            advanceCounters(0, 0, 1);
+            closePopup();
+        } finally {
+            saving = false;
         }
     })
 }

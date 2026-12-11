@@ -11,26 +11,26 @@ export let Persons = [];
 export let QuoteLines = [];
 export let Quotes = [];
 
+const dataVersions = { Persons: "0", QuoteLines: "0", Quotes: "0" };
+
+export class ConflictError extends Error {}
+
 let Teachers = [];
 let Students = [];
 let Rest = [];
-
-let missedPersonIDs = [];
-let missedLineIDs = [];
-let missedQuoteIDs = [];
 
 let activePersonIDs = [];
 let QuotesDone = [];
 
 export let PersonCounter = null;
-let LineCounter = null;
-let QuoteCounter = null;
+export let LineCounter = null;
+export let QuoteCounter = null;
 
 let Debug = false;
 let Admin = false;
 
 let newQuoteBtn = null;
-let saveAllBtn = null;
+//let saveAllBtn = null;
 let ToggleDebugBtn = null;
 let DemoBtn = null;
 let LoginBtn = null;
@@ -111,6 +111,9 @@ async function loadRoute(route) {
     if (!response.ok) {
         throw new Error(`Fehler beim Laden von ${route}: ${response.status}`);
     }
+    
+    const version = response.headers.get("X-Data-Version");
+    if (version !== null) dataVersions[route] = version;
 
     const text = await response.text();
 
@@ -121,13 +124,29 @@ function formatArray(array) {
     return "[\n" + array.map(obj => JSON.stringify(obj)).join(",\n") + "\n]";
 }
 
+export async function handleSaveError(err) {
+    if (err instanceof ConflictError) {
+        try {
+            await getAll();
+            renderCollapsibles();
+        } catch (reloadErr) {
+            console.error(reloadErr);
+        }
+        openErrorPopup("Jemand anderes hat zwischenzeitlich änderungen vorgenommen. Die Daten wurden neu geladen. Bitte klicke versuche es noch einmal.");
+    } else {
+        console.error(err);
+        openErrorPopup("Fehler beim Speichern: " + err);
+    }
+}
+
 async function saveRoute(route, array) {
     const response = await fetch(`${WORKER_URL}/${route}`, {
         method: "PUT",
         headers: { 
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${Admin == true ? adminToken : Token}`
-         },
+            "Authorization": `Bearer ${Admin == true ? adminToken : Token}`,
+            "X-Base-Version": dataVersions[route]
+        },
         body: formatArray(array),
     });
 
@@ -137,10 +156,20 @@ async function saveRoute(route, array) {
         openErrorPopup("Authorisation fehlgeschlagen. Lade die Seite neu und logge dich erneut ein.", true)
         throw new Error("Authorization failed. Reload Page and Log in again.")
     }
+    if (response.status === 409) {
+        throw new ConflictError(`Konflikt beim Speichern von ${route}`);
+    }
+    if (response.status === 428) {
+        openErrorPopup("Diese Seite ist veraltet. Bitte lade sie neu.", true);
+        throw new Error("Page outdated, reload required");
+    }
 
     if (!response.ok) {
         throw new Error(`Fehler beim Speichern von ${route}: ${response.status}`);
     }
+
+    const newVersion = response.headers.get("X-Data-Version");
+    if (newVersion !== null) dataVersions[route] = newVersion;
 }
 
 export async function uploadAvatar(file, filename) {
@@ -168,7 +197,7 @@ export async function uploadAvatar(file, filename) {
     return `${WORKER_URL}/Pics/${encodeURIComponent(filename)}`;
 }
 
-async function getAll() {
+export async function getAll() {
     const [personsRaw, quoteLinesRaw, quotesRaw] = await Promise.all([
         loadRoute("Persons"),
         loadRoute("QuoteLines"),
@@ -176,11 +205,11 @@ async function getAll() {
     ]);
 
     Persons = (personsRaw || []).map(p => Person.fromJSON(p));
-    PersonCounter = Persons.reduce((max, p) => Math.max(max, p.getID()), 0) + 1;
+    PersonCounter = Persons.reduce((max, p) => Math.max(max, p.getID()), 0);
     QuoteLines = (quoteLinesRaw || []).map(z => QuoteLine.fromJSON(z));
-    LineCounter = QuoteLines.reduce((max, l) => Math.max(max, l.getID()), 0) + 1;
+    LineCounter = QuoteLines.reduce((max, l) => Math.max(max, l.getID()), 0);
     Quotes = (quotesRaw || []).map(q => Quote.fromJSON(q));
-    QuoteCounter = Quotes.reduce((max, q) => Math.max(max, q.getID()), 0) + 1;
+    QuoteCounter = Quotes.reduce((max, q) => Math.max(max, q.getID()), 0);
 
     if(Debug){
         console.log("Daten geladen:", { Persons, QuoteLines, Quotes });
@@ -201,26 +230,26 @@ async function getLoginEnabled() {
     loginRequired = (await response.json()).enabled;
 }
 
-export async function savePersons() {
-    Persons.sort((a, b) => a.getID() - b.getID());
-    await saveRoute("Persons", Persons);
+export async function savePersons(Array = Persons) {
+    Array.sort((a, b) => a.getID() - b.getID());
+    await saveRoute("Persons", Array);
 }
 
-export async function saveLines() {
-    QuoteLines.sort((a, b) => a.getID() - b.getID());
-    await saveRoute("QuoteLines", QuoteLines);
+export async function saveLines(Array = QuoteLines) {
+    Array.sort((a, b) => a.getID() - b.getID());
+    await saveRoute("QuoteLines", Array);
 }
 
-export async function saveQuotes() {
-    Quotes.sort((a, b) => a.getID() - b.getID());
-    await saveRoute("Quotes", Quotes);
+export async function saveQuotes(Array = Quotes) {
+    Array.sort((a, b) => a.getID() - b.getID());
+    await saveRoute("Quotes", Array);
 }
 
-export async function saveAll() {
+export async function saveAll(persons = Persons, quoteLines = QuoteLines, quotes = Quotes) {
     await Promise.all([
-        savePersons(),
-        saveLines(),
-        saveQuotes(),
+        savePersons(persons),
+        saveLines(quoteLines),
+        saveQuotes(quotes)
     ]);
 }
 
@@ -353,7 +382,7 @@ function switchState(){
 
 function startUp(){
     newQuoteBtn = document.getElementById('newQuoteBtn');
-    saveAllBtn = document.getElementById('saveAllBtn');
+    //saveAllBtn = document.getElementById('saveAllBtn');
     ToggleDebugBtn = document.getElementById("ToggleDebug");
     //DemoBtn = document.getElementById("DemoBtn");
 
@@ -367,8 +396,8 @@ function startUp(){
     newQuoteBtn.addEventListener('click', handleOpenClick);
     newQuoteBtn.innerHTML = "<img src='../assets/BlackCross.png'>"
 
-    saveAllBtn.removeEventListener('click', handleSaveAllClick);
-    saveAllBtn.addEventListener('click', handleSaveAllClick);
+    //saveAllBtn.removeEventListener('click', handleSaveAllClick);
+    //saveAllBtn.addEventListener('click', handleSaveAllClick);
 
     ToggleDebugBtn.removeEventListener('click', handeToggleDebugClick);
     ToggleDebugBtn.addEventListener('click', handeToggleDebugClick);
@@ -403,89 +432,22 @@ export function showImg(){
     }
 }
 
-function findMissedIDs(){
-    missedPersonIDs = [];
-    missedLineIDs = [];
-    missedQuoteIDs = [];
-
-    const p = Persons.length;
-    const l = QuoteLines.length;
-    const q = Quotes.length;
-
-    for (let i = 1; i <= p; i++) {
-        let found = false;
-        for (let j = 0; j < p; j++) {
-            if (Persons[j].getID() == i) {
-                found = true;
-                break;
-            }
-        }
-
-        if (!found)
-            missedPersonIDs.push(i);
-    }
-
-    for (let i = 1; i <= l; i++) {
-        let found = false;
-        for (let j = 0; j < l; j++) {
-            if (QuoteLines[j].getID() == i) {
-                found = true;
-                break;
-            }
-        }
-
-        if (!found)
-            missedLineIDs.push(i);
-    }
-
-    for (let i = 1; i <= q; i++) {
-        let found = false;
-        for (let j = 0; j < q; j++) {
-            if (Quotes[j].getID() == i) {
-                found = true;
-                break;
-            }
-        }
-
-        if (!found)
-            missedQuoteIDs.push(i);
-    }
-
-    if(Debug){
-        console.log("Missed Person IDs:", missedPersonIDs);
-        console.log("Missed Line IDs:", missedLineIDs);
-        console.log("Missed Quote IDs:", missedQuoteIDs);
-    }
+export function advanceCounters(lineCount = 0, quoteCount = 0, personCount = 0){
+    LineCounter += lineCount;
+    QuoteCounter += quoteCount;
+    PersonCounter += personCount;
 }
 
-export function createLineID(){
-    findMissedIDs();
-    if (missedLineIDs.length > 0){
-        return missedLineIDs.shift();
-    } else {
-        LineCounter ++;
-        return LineCounter;
-    }
+export function createLineID(offset = 1){
+    return LineCounter + offset;
 }
 
-export function createQuoteID(){
-    findMissedIDs();
-    if (missedQuoteIDs.length > 0){
-        return missedQuoteIDs.shift();
-    } else {
-        QuoteCounter ++;
-        return QuoteCounter;
-    }
+export function createQuoteID(offset = 1){
+    return QuoteCounter + offset;
 }
 
-export function createPersonID(){
-    findMissedIDs();
-    if (missedPersonIDs.length > 0){
-        return missedPersonIDs.shift();
-    } else {
-        PersonCounter ++;
-        return PersonCounter;
-    }
+export function createPersonID(offset = 1){
+    return PersonCounter + offset;
 }
 
 function clearCollapsibles(){

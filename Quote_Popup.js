@@ -1,13 +1,15 @@
 import { Quote } from "./Quote.js";
 import { createPersonDropdown, getSelectedPersonId } from "./Person_Dropdown.js";
 import { openErrorPopup } from "./Error_Popup.js";
-import { Quotes, createQuoteID, saveAll, renderCollapsibles, createLineID, QuoteLines, findPersonByID } from "./app.js";
+import { Quotes, saveLines, saveQuotes, renderCollapsibles, createLineID, QuoteLines, findPersonByID, QuoteCounter, advanceCounters, handleSaveError } from "./app.js";
 import { QuoteLine } from "./QuoteLine.js";
 
 let overlay = null;
 let lineCount = 0;
 
 const personDropdowns = new Map();
+
+let active = true;
 
 export function openQuotePopup(text = "Neues Zitat", quote = null) {
     if (document.querySelectorAll('.overlay').length > 0) {
@@ -60,7 +62,7 @@ export function openQuotePopup(text = "Neues Zitat", quote = null) {
     });
 
     resetBtn.addEventListener('click', () => {
-        reset();
+        reset(quote ? null : quote);
         updatePreview();
     });
 
@@ -69,20 +71,68 @@ export function openQuotePopup(text = "Neues Zitat", quote = null) {
     });
 
     saveBtn.addEventListener('click', async () => {
-        const lines = collectLines();
-        let ids = [];
-        for (let i of lines){
-            ids.push(i.getID());
-        }
-        Quotes.push(new Quote(createQuoteID(), ids, false));
+        if (!active) return;
+        active = false;
+
         try {
-            await saveAll();
+            let lines;
+            try {
+                lines = collectLines();
+            } catch (err) {
+                return;
+            }
+
+            const ids = lines.map(line => line.getID());
+
+            const currentQuote = quote ? Quotes.find(q => q.getID() == quote.getID()) : null;
+            if (quote && !currentQuote) {
+                openErrorPopup("Das Zitat wurde nicht gefunden.");
+                return;
+            }
+
+            const newQuote = currentQuote
+                ? new Quote(currentQuote.getID(), ids, currentQuote.isHidden())
+                : new Quote(QuoteCounter + 1, ids, false);
+
+            let linesFirst;
+            let linesFinal;
+            let quotesNew;
+
+            if (currentQuote) {
+                const oldLineIDs = currentQuote.getLines().map(line => line.getID());
+                linesFirst = [...QuoteLines, ...lines];
+                linesFinal = [...QuoteLines.filter(line => !oldLineIDs.includes(line.getID())), ...lines];
+                quotesNew = Quotes.map(q => q.getID() == currentQuote.getID() ? newQuote : q);
+            } else {
+                linesFinal = [...QuoteLines, ...lines];
+                linesFirst = linesFinal;
+                quotesNew = [...Quotes, newQuote];
+            }
+
+            try {
+                await saveLines(linesFirst);
+                await saveQuotes(quotesNew);
+            } catch (err) {
+                await handleSaveError(err);
+                return;
+            }
+
+            if (currentQuote) {
+                try {
+                    await saveLines(linesFinal);
+                } catch (err) {
+                    console.warn("Cleanup of old lines failed", err);
+                }
+            }
+
+            QuoteLines.splice(0, QuoteLines.length, ...linesFinal);
+            Quotes.splice(0, Quotes.length, ...quotesNew);
+            advanceCounters(lines.length, currentQuote ? 0 : 1);
             closePopup();
-        } catch (err){
-            console.error(err);
-            openErrorPopup("Fehler beim Speichern: " + err)
+            renderCollapsibles();
+        } finally {
+            active = true;
         }
-        renderCollapsibles();
     });
 
     quotePopup.addEventListener("personchange", (event) => {
@@ -105,9 +155,9 @@ function closePopup() {
     overlay.remove();
 }
 
-function reset() {
+function reset(quote = null) {
     overlay.remove();
-    openQuotePopup();
+    openQuotePopup(quote ? "Zitat bearbeiten" : "Neues Zitat", quote);
 }
 
 function mountPersonDropdown(idSuffix, slotElement, person = null) {
@@ -119,44 +169,53 @@ function mountPersonDropdown(idSuffix, slotElement, person = null) {
 
 function collectLines(preview = false) {
     const lines = [];
+    let counter = 0;
 
     for (const suffix of personDropdowns.keys()) {
+        counter++;
         const dropdown = personDropdowns.get(suffix);
+
+        const lineElement = document.getElementById(`field-line-quote-${suffix}`);
         const beforeField = document.getElementById(`Before-Field-${suffix}`);
-        const beforeSign = document.querySelector(`.toggle[data-location="before"]`).dataset.sign;
         const quoteField = document.getElementById(`Quote-Field-${suffix}`);
         const afterField = document.getElementById(`After-Field-${suffix}`);
-        const afterSign = document.querySelector(`.toggle[data-location="after"]`).dataset.sign;
+        const beforeSign = lineElement.querySelector('.toggle[data-location="before"]').dataset.sign;
+        const afterSign = lineElement.querySelector('.toggle[data-location="after"]').dataset.sign;
 
-        let before;
-        let quote;
-        let after
+        const personId = getSelectedPersonId(dropdown);
 
-        if (preview == false && getSelectedPersonId(dropdown) == null){
-            console.log(preview, getSelectedPersonId(dropdown))
+        if (preview == false && personId == null) {
             openErrorPopup("Bitte wähle eine Person aus.");
-            throw new Error("No Person selected")
-        }
-        
-        if (getSelectedPersonId(dropdown) == 0){
-            before = beforeField.value ? `${beforeSign == "(" ? ("(" + beforeField.value + ")") : ("*" + beforeField.value + "*")}` : "";
-            quote = quoteField.value ? `(${quoteField.value})` : "";
-            after = afterField.value ? `${afterSign == "(" ? ("(" + afterField.value + ")") : ("*" + afterField.value + "*")}` : ""; 
-        } else {
-            before = beforeField.value ? `${beforeSign == "(" ? ("(" + beforeField.value + ")") : ("*" + beforeField.value + "*")}` : "";
-            quote = quoteField.value ? `"${quoteField.value}"` : "";
-            after = afterField.value ? `${afterSign == "(" ? ("(" + afterField.value + ")") : ("*" + afterField.value + "*")}` : "";
+            throw new Error("No Person selected");
         }
 
-        if (before == "" && quote == "" && after == "" && preview == false){
+        const isEinschub = personId == 0;
+        const beforeText = isEinschub ? "" : beforeField.value;
+        const afterText = isEinschub ? "" : afterField.value;
+        const beforeWrapper = beforeText ? beforeSign : "";
+        const afterWrapper = afterText ? afterSign : "";
+
+        let quote = "";
+        if (quoteField.value) {
+            quote = personId == 0 ? `(${quoteField.value})` : `"${quoteField.value}"`;
+        }
+
+        if (preview == false && beforeText == "" && quote == "" && afterText == "") {
             openErrorPopup("Bitte gib ein Zitat, Notizen oder Kontext an.");
-            throw new Error("No Quote, Before or After")
+            throw new Error("No Quote, Before or After");
         }
 
-        const newLine = new QuoteLine(preview == false ? createLineID() : "0", getSelectedPersonId(dropdown), quote ? quote : "", before ? before : "", after ? after : "")
-        if (preview == false){QuoteLines.push(newLine)};
-        lines.push(newLine);
+        lines.push(QuoteLine.fromJSON({
+            id: preview == false ? createLineID(counter) : "0",
+            personId: personId,
+            before: beforeText,
+            beforeWrapper: beforeWrapper,
+            quote: quote,
+            after: afterText,
+            afterWrapper: afterWrapper
+        }));
     }
+
     return lines;
 }
 
@@ -165,47 +224,13 @@ function assembleQuote(){
     let tempQuotes = "";
      if (lines.length > 1){
         for (let lins of lines){
-            tempQuotes += `<p>${lins.getPerson() ? (lins.getPerson().getName() ? lins.getPerson().getName() + ": " : "") : ""}${assembleMultiple(lins).trim() ? assembleMultiple(lins).trim() : ""}</p>`
+            tempQuotes += `<p>${lins.getPerson() ? lins.getPerson().getName() : ""}${lins.assembleMultiple(true).trim() ? lins.assembleMultiple(true).trim() : ""}</p>`
         }
     } else{
-        tempQuotes += `<p>${assemble(lines[0]).trim() ? assemble(lines[0]).trim() : ""}</p>`;
+        tempQuotes += `<p>${lines[0].assemble().trim() ? lines[0].assemble().trim() : ""}</p>`;
     }
     return tempQuotes.replaceAll("<p>", "").replaceAll("</p>", "") == "" ? "<p>Keine Vorschau verfügbar</p>" : tempQuotes;
 }
-
-function assemble(line){
-        let QuoteString = "";
-        if (line.before != null){
-            QuoteString += line.before + " ";
-        }
-        if (line.quote != null){
-            QuoteString += line.quote;
-        }
-        if (line.after != null){
-            QuoteString += " " + line.after;
-        }
-
-        return QuoteString;
-    }
-
-function assembleMultiple(line){
-        let QuoteString = "";
-        if (line.before != null && line.quote == null){
-            QuoteString += line.before + " ";
-        } else{
-            QuoteString += " ";
-        }
-        
-        if (line.quote != null){
-            QuoteString += line.quote;
-        }
-
-        if (line.after != null){
-            QuoteString += " " + line.after;
-        }
-
-        return QuoteString == "" ? null : QuoteString;
-    }
 
 export function updatePreview(){
     const preview = document.getElementById("preview");
@@ -299,9 +324,18 @@ function addLine(line = null){
         } else {
             document.getElementById(`After-Field-${lineCount}`).value = "";
         }
+        
+        setToggle(beforeBtn, line.getBeforeWrapper());
+        setToggle(afterBtn, line.getAfterWrapper());
     }
     
     lineCount++;
+}
+
+function setToggle(button, wrapper) {
+    const sign = wrapper === "*" ? "*" : "(";
+    button.dataset.sign = sign;
+    button.textContent = sign === "*" ? "*" : "( )";
 }
 
 function removeLastLine(){
