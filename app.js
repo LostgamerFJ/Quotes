@@ -394,7 +394,7 @@ function startUp(){
 
     newQuoteBtn.removeEventListener('click', handleOpenClick);
     newQuoteBtn.addEventListener('click', handleOpenClick);
-    newQuoteBtn.innerHTML = "<img src='../assets/BlackCross.png'>"
+    newQuoteBtn.innerHTML = "<img src='./assets/BlackCross.png'>"
 
     //saveAllBtn.removeEventListener('click', handleSaveAllClick);
     //saveAllBtn.addEventListener('click', handleSaveAllClick);
@@ -860,7 +860,7 @@ if (document.body.dataset.role == "Admin"){
 }
 
 MenuBtn = document.getElementById("menuBtn");
-MenuBtn.innerHTML = "<img src='../assets/MenuBlack.png'>"
+MenuBtn.innerHTML = "<img src='./assets/MenuBlack.png'>"
 
 if (Admin){
     AdminLoginBtn = document.getElementById("adminLoginBtn");
