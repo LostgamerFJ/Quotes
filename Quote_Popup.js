@@ -279,7 +279,8 @@ function addLine(line = null){
                 dropdown.dataset.selectedId = '';
                 dropdown.querySelector('.person-dropdown-avatar').hidden = true;
                 dropdown.updateInputWidth('');
-            }            
+            }
+            dropdown.clearSelection();
         }
         dropdown.dataset.lastId = ((selID == "0" || selID == "") ? "" : selID);
     });

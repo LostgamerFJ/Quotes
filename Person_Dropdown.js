@@ -89,6 +89,11 @@ export function createPersonDropdown(idSuffix) {
             }))
     }
 
+    function clearSelection() {
+        lastSelectedPerson = null;
+        wrapper.dataset.selectedId = '';
+    }
+
     function resetToLastValidSelection() {
         if (lastSelectedPerson) {
             searchInput.value = personLabel(lastSelectedPerson);
@@ -160,6 +165,7 @@ export function createPersonDropdown(idSuffix) {
     
     wrapper.updateInputWidth = updateInputWidth;
     wrapper.selectPerson = selectPerson;
+    wrapper.clearSelection = clearSelection;
     return wrapper;
 }
 

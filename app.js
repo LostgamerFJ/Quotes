@@ -29,9 +29,14 @@ export let QuoteCounter = null;
 let Debug = false;
 let Admin = false;
 
+let allOpen = false;
+let openBefore = [];
+
 let newQuoteBtn = null;
 //let saveAllBtn = null;
 let ToggleDebugBtn = null;
+let OpenAllBtn = null;
+let CloseAllBtn = null;
 let DemoBtn = null;
 let LoginBtn = null;
 let AdminLoginBtn = null;
@@ -380,10 +385,33 @@ function switchState(){
     }
 }
 
+function handleOpenAllClick() {
+    if (allOpen){
+        activePersonIDs = openBefore.splice(0, openBefore.length);
+    } else {
+        openBefore = activePersonIDs.splice(0, activePersonIDs.length);
+        Persons.forEach(person => {
+        if (!activePersonIDs.includes(String(person.getID()))){
+            activePersonIDs.push(String(person.getID()));
+        }
+    });
+    }
+    allOpen = !allOpen;
+    renderCollapsibles();
+}
+
+function handleCloseAllClick() {
+    activePersonIDs = [];
+    allOpen = false;
+    renderCollapsibles();
+}
+
 function startUp(){
     newQuoteBtn = document.getElementById('newQuoteBtn');
     //saveAllBtn = document.getElementById('saveAllBtn');
     ToggleDebugBtn = document.getElementById("ToggleDebug");
+    OpenAllBtn = document.getElementById("OpenAll");
+    CloseAllBtn = document.getElementById("CloseAll");
     //DemoBtn = document.getElementById("DemoBtn");
 
     if (Admin){
@@ -405,6 +433,11 @@ function startUp(){
     //DemoBtn.removeEventListener('click', handleDemoClick);
     //DemoBtn.addEventListener('click', handleDemoClick);
 
+    OpenAllBtn.removeEventListener('click', handleOpenAllClick);
+    OpenAllBtn.addEventListener('click', handleOpenAllClick);
+
+    CloseAllBtn.removeEventListener('click', handleCloseAllClick);
+    CloseAllBtn.addEventListener('click', handleCloseAllClick);
 }
 
 async function init() {
@@ -466,7 +499,7 @@ function clearCollapsibles(){
 
 function handlePersonEditClick(event){
     event.stopPropagation();
-    openPersonPopup("Person bearbeiten", Persons.find(p => event.currentTarget.closest('.collapsible').dataset.pid == PersonEditBtn.id.replace("personEditBtn", "")));
+    openPersonPopup("Person bearbeiten", Persons.find(p => event.currentTarget.closest('.collapsible').dataset.pid == String(p.getID())));
 }
 
 function handleMouseEnter(element) {
@@ -733,6 +766,7 @@ export function renderCollapsibles(){
                     activePersonIDs.splice(index, 1)
                 }
                 arrow.style.transform = "rotate(180deg)";
+                allOpen = false;
             }
             this.classList.toggle("active");
             var content = this.nextElementSibling;

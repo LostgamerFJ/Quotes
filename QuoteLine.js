@@ -37,6 +37,10 @@ export class QuoteLine {
         return this.before;
     }
 
+    getBeforeWrapper(){
+        return this.beforeWrapper;
+    }
+
     getQuote(){
         const value = this.quote ?? "";
 
@@ -48,6 +52,10 @@ export class QuoteLine {
 
     getAfter(){
         return this.after;
+    }
+
+    getAfterWrapper(){
+        return this.afterWrapper;
     }
 
     changeID(newID){
